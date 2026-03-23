@@ -2,49 +2,14 @@ package com.example.bkdiagnostic.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.BrokenImage
-import androidx.compose.material.icons.filled.Cable
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.Error
-import androidx.compose.material.icons.filled.FindReplace
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,19 +17,20 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.bkdiagnostic.communication.CanFrame
 import com.example.bkdiagnostic.communication.UsbSerialManager
 import com.example.bkdiagnostic.diagnostic.DiagnosticViewModel
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  Màn hình Hub Chẩn đoán — quản lý sub-screens bằng internal state
-//  DiagnosticViewModel được chia sẻ cho tất cả sub-views
 // ─────────────────────────────────────────────────────────────────────────────
 
-private enum class DiagView { HUB, LIVE_DATA }
+private enum class DiagView { HUB, LIVE_DATA, ACTIVE_TEST }
 
 @Composable
 fun DiagnosticScreen(
@@ -92,7 +58,12 @@ fun DiagnosticScreen(
                 onNavigate = { currentView = it }
             )
         DiagView.LIVE_DATA ->
-            LiveDataScreen(
+            LiveDataScreen( // Lưu ý: Nếu báo đỏ ở đây tức là bạn chưa tạo file LiveDataScreen.kt (có thể tạm comment lại nếu chưa code)
+                viewModel = viewModel,
+                onBack = { currentView = DiagView.HUB }
+            )
+        DiagView.ACTIVE_TEST ->
+            ActiveTestScreen(
                 viewModel = viewModel,
                 onBack = { currentView = DiagView.HUB }
             )
@@ -188,14 +159,26 @@ private fun DiagnosticHub(
                     onClick = { viewModel.clearDtcs() }
                 )
 
-                // 4–7. Placeholder (sắp có)
+                // 4. Active Test (Kiểm tra cơ cấu chấp hành)
+                DiagnosticFunctionCard(
+                    icon = Icons.Default.DirectionsCar,
+                    title = "Kiểm tra cơ cấu chấp hành",
+                    description = "Bật/tắt đèn nền, phanh tay, quạt làm mát, còi...",
+                    accentColor = Color(0xFF00695C),
+                    enabled = isConnected,
+                    actionIcon = Icons.Default.DirectionsCar,
+                    actionLabel = "Test",
+                    onClick = { onNavigate(DiagView.ACTIVE_TEST) }
+                )
+
+                // 5-6. Placeholder (sắp có)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ComingSoonCard(Modifier.weight(1f), Icons.Default.DirectionsCar, "Kiểm tra cơ cấu chấp hành")
                     ComingSoonCard(Modifier.weight(1f), Icons.Default.Info, "Thông tin ECU & VIN")
+                    ComingSoonCard(Modifier.weight(1f), Icons.Default.BrokenImage, "Đồ thị & ghi dữ liệu")
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ComingSoonCard(Modifier.weight(1f), Icons.Default.BrokenImage, "Đồ thị & ghi dữ liệu")
                     ComingSoonCard(Modifier.weight(1f), Icons.Default.Cable, "Cài đặt cảm biến")
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -300,7 +283,7 @@ private fun ConnectionStatusBar(
 }
 
 @Composable
-private fun DiagnosticFunctionCard(
+fun DiagnosticFunctionCard(
     icon: ImageVector,
     title: String,
     description: String,
@@ -349,7 +332,7 @@ private fun DiagnosticFunctionCard(
 }
 
 @Composable
-private fun ComingSoonCard(modifier: Modifier, icon: ImageVector, title: String) {
+fun ComingSoonCard(modifier: Modifier, icon: ImageVector, title: String) {
     Card(
         modifier = modifier.height(80.dp),
         shape = RoundedCornerShape(12.dp),
@@ -366,9 +349,136 @@ private fun ComingSoonCard(modifier: Modifier, icon: ImageVector, title: String)
             Icon(icon, null, tint = Color(0xFF9E9EC8), modifier = Modifier.size(22.dp))
             Spacer(Modifier.height(4.dp))
             Text(title, fontSize = 10.sp, color = Color(0xFF9E9EC8), lineHeight = 12.sp,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                textAlign = TextAlign.Center)
         }
     }
 }
 
 private data class Quadruple<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+
+// ════════════════════════════════════════════════════════════════════════════
+//  Màn hình Active Test - Gửi CAN xuống STM32
+// ════════════════════════════════════════════════════════════════════════════
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ActiveTestScreen(
+    viewModel: DiagnosticViewModel,
+    onBack: () -> Unit
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Kiểm tra cơ cấu chấp hành", color = Color.White, fontSize = 18.sp) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color(0xFF0A1E6E))
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .background(Color(0xFFF1F4F9))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("Test cụm đồng hồ (Instrument Cluster)", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+
+            // Nút điều khiển Đèn nền
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Row(
+                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text("Đèn nền (Backlight)", fontWeight = FontWeight.Medium)
+                        Text("Gói CAN: 0x3B3", fontSize = 12.sp, color = Color.Gray)
+                    }
+                    Button(onClick = {
+                        // Tạo frame và truyền thẳng xuống ViewModel
+                        val frame = CanFrame(0x3B3, 8, byteArrayOf(0xFF.toByte(), 0x4A, 0x06, 0x12, 0x00, 0x50, 0x00, 0x02))
+                        viewModel.sendCanCommand(frame)
+                    }) {
+                        Text("Bật MAX")
+                    }
+                }
+            }
+            // Nút điều khiển BẬT đồng hồ
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Row(
+                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text("Bật đồng hồ (Power ON)", fontWeight = FontWeight.Medium)
+                        Text("Gửi ID: 0x999 - Data: 0x01", fontSize = 12.sp, color = Color.Gray)
+                    }
+                    Button(onClick = {
+                        // Gửi ID ảo 0x999, byte 0 = 0x01 (BẬT)
+                        val frame = CanFrame(0x999, 8, byteArrayOf(0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00))
+                        viewModel.sendCanCommand(frame)
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2E7D32))) {
+                        Text("Bật nguồn")
+                    }
+                }
+            }
+
+            // Nút điều khiển TẮT đồng hồ
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Row(
+                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text("Tắt đồng hồ (Sleep)", fontWeight = FontWeight.Medium)
+                        Text("Gửi ID: 0x999 - Data: 0x00", fontSize = 12.sp, color = Color.Gray)
+                    }
+                    Button(onClick = {
+                        // Gửi ID ảo 0x999, byte 0 = 0x00 (TẮT)
+                        val frame = CanFrame(0x999, 8, byteArrayOf(0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00))
+                        viewModel.sendCanCommand(frame)
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))) {
+                        Text("Tắt nguồn")
+                    }
+                }
+            }
+
+// Nút điều khiển Phanh tay (Sửa lại đánh vào ID 0x04C)
+            // Nút điều khiển Phanh tay (Dùng thuật toán UDS của Máy Chẩn Đoán)
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                Row(
+                    modifier = Modifier.padding(16.dp).fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column {
+                        Text("Đèn phanh tay (UDS Active Test)", fontWeight = FontWeight.Medium)
+                        Text("Gửi lệnh chẩn đoán vào ID: 0x720", fontSize = 12.sp, color = Color.Gray)
+                    }
+                    Button(onClick = {
+                        // Bước 1: Gửi lệnh mở phiên chẩn đoán mở rộng (Extended Session)
+                        val sessionFrame = CanFrame(0x720, 8, byteArrayOf(0x02, 0x10, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00))
+                        viewModel.sendCanCommand(sessionFrame)
+
+                        // Đợi 50ms (Trong thực tế bạn nên dùng Coroutine delay ở ViewModel, nhưng test tạm thì cứ gửi liên tiếp)
+
+                        // Bước 2: Gửi lệnh Active Test tắt đèn phanh tay (Service 2F)
+                        // Giả sử mã DID của đèn phanh là 0x01 0x1A (bạn có thể phải mò mã DID này nếu Ford cấu hình khác)
+                        val testFrame = CanFrame(0x720, 8, byteArrayOf(0x04, 0x2F, 0x01, 0x1A, 0x00, 0x00, 0x00, 0x00))
+                        viewModel.sendCanCommand(testFrame)
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFC62828))) {
+                        Text("Ép tắt đèn")
+                    }
+                }
+            }
+        }
+    }
+}

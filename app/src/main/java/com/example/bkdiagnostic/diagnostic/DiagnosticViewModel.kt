@@ -228,11 +228,21 @@ class DiagnosticViewModel(
             rateTimestamps.removeFirst()
         _updateRate.value = rateTimestamps.size / 3f
     }
-
+    // Thêm hàm này vào để UI gọi được lệnh gửi CAN
+    // Đổi tham số từ ByteArray thành CanFrame
+// Thêm hàm này vào để UI gọi được lệnh gửi CAN
+    // Đổi tham số từ ByteArray thành CanFrame
+    fun sendCanCommand(frame: CanFrame) {
+        // Ném tác vụ gửi USB sang luồng nền (IO Thread) để không làm đơ giao diện
+        viewModelScope.launch(Dispatchers.IO) {
+            usbManager.sendFrame(frame)
+        }
+    }
     override fun onCleared() {
         super.onCleared()
         stopLiveData()
     }
+    // Thêm hàm này vào để UI gọi được lệnh gửi CAN
 
     // ════════════════════════════════════════════════════════════════════════
     //  Factory
@@ -248,3 +258,4 @@ class DiagnosticViewModel(
             DiagnosticViewModel(application, brandId, modelId) as T
     }
 }
+
